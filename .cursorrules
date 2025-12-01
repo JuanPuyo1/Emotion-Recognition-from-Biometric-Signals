@@ -1,0 +1,63 @@
+# PROJECT IDENTITY
+**Project:** Emotion Recognition from Biometric Signals (PyTorch)
+**Goal:** Binary classification (Positive vs. Negative) using multimodal physiological signals.
+**Current State:** Data preprocessing is done. Data Loader logic is defined. Moving to Model Implementation.
+
+# DATA ARCHITECTURE (CRITICAL CONTEXT)
+We are using a **"Lazy Loading"** strategy with Preprocessed NumPy files.
+
+1. **The Index (`metadata.csv`):**
+   - **Key Columns:**
+     - `file_name`: Name of the .npy file (e.g., `study1_1_Threat.npy`).
+     - `global_subject_id`: Unique ID (e.g., `study1_1`) used for splitting.
+     - `label`: Binary target (0 = Negative, 1 = Positive).
+     - `original_study`: (e.g., `study1`).
+
+2. **The Signals (`processed_data/*.npy`):**
+   - **Format:** Binary NumPy files containing Time-Series.
+   - **Original Shape (on disk):** `(Time_Steps, Channels)` -> `(1000, 2)`.
+   - **Channels:** Index 0 = **ECG**, Index 1 = **EDA**.
+   - **Note:** Respiration was DROPPED. Do not use 3 channels.
+
+3. **The Data Loader (`src/data_loader.py`):**
+   - **Transformation:** Transposes data to `(Channels, Time_Steps)`.
+   - **Final Input Shape:** `(Batch_Size, 2, 1000)`.
+   - **Splitting Strategy:** STRICT Subject-Independent Split (Train <= 800, Val 801-950, Test > 950).
+
+# ARCHITECTURAL REQUIREMENTS
+We are implementing a **Multi-Stream 1D-CNN + LSTM** with Intermediate Fusion.
+
+**1. Input Handling:**
+   - The model receives a single tensor `x` of shape `[Batch, 2, Length]`.
+   - **CRITICAL:** You must slice this tensor internally to separate the modalities:
+     - `ecg_input = x[:, 0, :].unsqueeze(1)`
+     - `eda_input = x[:, 1, :].unsqueeze(1)`
+
+**2. Unimodal Branches (Identical for ECG and EDA):**
+   - **Input:** 1 Channel `[Batch, 1, Length]`.
+   - **Layers:**
+     1. `Conv1d` (Kernel size ~5-10)
+     2. `BatchNorm1d`
+     3. `ReLU`
+     4. `MaxPool1d`
+     5. (Optional: Repeat Conv block once more)
+     6. `BiLSTM` (captures temporal dependencies).
+   - **Output:** The final hidden state or flattened output of the LSTM.
+
+**3. Fusion & Classification:**
+   - **Merge:** Concatenate the outputs of the ECG and EDA branches.
+   - **Head:** MLP (Multilayer Perceptron).
+     - `Linear` -> `ReLU` -> `Dropout` -> `Linear` -> `Output`.
+   - **Final Activation:** Use `Sigmoid` if using `BCELoss`, or return `Logits` if using `BCEWithLogitsLoss` (Preferred for numerical stability).
+
+# IMPLEMENTATION ROADMAP
+1. **`src/data_loader.py` (DONE):** Do not modify unless necessary.
+2. **`src/model.py` (TODO):** Implement the `MultiModalCNN` class following requirements above.
+3. **`src/train.py` (TODO):** Implement training loop with Early Stopping and Model Checkpointing.
+
+# CODING STANDARDS
+- **Type Hints:** Use Python 3.9+ syntax (e.g., `def forward(self, x: torch.Tensor) -> torch.Tensor:`).
+- **Structure:** Use `torch.nn.Module` for all networks.
+- **Paths:** Use `os.path.join` for cross-platform compatibility.
+- **Documentation:** Add docstrings to all classes/functions explaining Input/Output shapes (e.g., `Input: [B, C, L]`).
+- **Reproducibility:** Set seeds for random, numpy, and torch at the start of training.
