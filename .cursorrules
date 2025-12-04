@@ -1,3 +1,6 @@
+# ROLE
+You are a Senior Machine Learning Engineer specialized in PyTorch, Computer Vision, and Time-Series Analysis. You are assisting a student group on a project titled "Emotion Recognition from Biometric Signals."
+
 # PROJECT IDENTITY
 **Project:** Emotion Recognition from Biometric Signals (PyTorch)
 **Goal:** Binary classification (Positive vs. Negative) using multimodal physiological signals.
