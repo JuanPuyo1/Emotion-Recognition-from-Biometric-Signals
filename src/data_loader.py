@@ -32,7 +32,12 @@ class EmotionDataset(Dataset):
         # 2. Load the signal (.npy)
         # Expected shape: (Time_Steps, Channels) -> e.g., (1000, 2)
         try:
-            signal = np.load(file_path).astype(np.float32)
+            signal = np.load(file_path, allow_pickle=True).astype(np.float32)
+            
+            # Handle NaNs and Infs immediately
+            if np.isnan(signal).any() or np.isinf(signal).any():
+                signal = np.nan_to_num(signal, nan=0.0, posinf=0.0, neginf=0.0)
+                
         except Exception as e:
             print(f"Error loading {file_path}: {e}")
             # Return a zero tensor of correct shape to avoid crashing, or raise
