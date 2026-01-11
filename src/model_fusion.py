@@ -13,8 +13,8 @@ class FusionModel(nn.Module):
         super(FusionModel, self).__init__()
         
         # Initialize branches
-        # We use instances of UnimodalCNN but will access their layers directly
-        # to extract features before the final classification head.
+        # We use instances of UnimodalCNN but will extract features
+        # before the final classification head.
         self.ecg_branch = UnimodalCNN()
         self.eda_branch = UnimodalCNN()
         
@@ -30,14 +30,22 @@ class FusionModel(nn.Module):
     def forward_branch(self, branch, x):
         """
         Helper to pass input through the convolutional layers of a branch
-        and apply Global Average Pooling, returning the feature vector.
+        and extract the feature vector before the final classification layer.
+        
+        This works with the improved UnimodalCNN architecture.
         """
+        # Pass through all convolutional layers
         x = branch.layer1(x)
         x = branch.layer2(x)
         x = branch.layer3(x)
+        x = branch.layer4(x)  # New layer in improved model
         
-        # Global Average Pooling: (Batch, 64, Length_final) -> (Batch, 64)
-        x = x.mean(dim=2)
+        # Apply adaptive pooling: (Batch, 64, Length) -> (Batch, 64, 1)
+        x = branch.adaptive_pool(x)
+        
+        # Flatten: (Batch, 64, 1) -> (Batch, 64)
+        x = x.squeeze(-1)
+        
         return x
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -58,4 +66,3 @@ class FusionModel(nn.Module):
         out = self.fusion_head(h_combined) # (Batch, 1)
         
         return out
-
